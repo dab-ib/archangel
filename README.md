@@ -11,11 +11,19 @@ ARCHANGEL ist ein Werkzeug für Entwickler, das gestagede Code-Änderungen (Git 
 - 🏗️ **Architecture Awareness**: Integriert Regeln aus einer `.architecture.md` Datei, um projektspezifische Richtlinien durchzusetzen.
 - 📝 **Commit Message AI**: Generiert oder verbessert Commit-Nachrichten automatisch basierend auf dem Diff im "Conventional Commits" Format.
 - 🤖 **Multi-LLM Support**: Funktioniert mit OpenAI (GPT-4) oder lokalen Modellen via Ollama.
+- ⚓ **Git Hook**: Optionaler pre-commit Hook für automatische Reviews vor jedem Commit.
 - 🎨 **Developer-friendly CLI**: Übersichtliche, farbige Ausgabe mit `rich`.
 
 ## Installation
 
-Installiere das Tool lokal im Editier-Modus, um den `archangel` Befehl systemweit nutzen zu können:
+Erstelle zunächst eine virtuelle Umgebung und aktiviere sie (empfohlen, um Konflikte mit dem System-Python zu vermeiden):
+
+```bash
+python -m venv venv
+source venv/bin/activate
+```
+
+Installiere dann das Tool lokal im Editier-Modus, um den `archangel` Befehl nutzen zu können:
 
 ```bash
 pip install -e .
@@ -59,6 +67,20 @@ Erhalte eine Übersicht über die Features und den Status von ARCHANGEL:
 
 ```bash
 archangel info
+```
+
+### 4. Git Pre-commit Hook installieren (Optional)
+Damit ARCHANGEL automatisch vor jedem Commit deine Änderungen prüft, kannst du einen Git-Hook installieren:
+
+```bash
+archangel install-hook
+```
+
+Der Hook führt `archangel review` aus, blockiert den Commit aber niemals (immer Exit-Code 0), sondern gibt wertvolles Feedback vor dem Absenden.
+
+Zum Entfernen des Hooks:
+```bash
+archangel remove-hook
 ```
 
 ## Konfiguration

@@ -8,6 +8,7 @@ archangel/commit_message.py
 archangel/config.py
 archangel/formatted_output.py
 archangel/git_utils.py
+archangel/hooks.py
 archangel/naming_extractor.py
 archangel/prompt_builder.py
 archangel.egg-info/PKG-INFO

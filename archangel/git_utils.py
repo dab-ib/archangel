@@ -1,6 +1,16 @@
 import git
 import sys
 
+def get_repo_root():
+    """
+    Returns the repository root path.
+    """
+    try:
+        repo = git.Repo(search_parent_directories=True)
+        return repo.working_dir
+    except git.InvalidGitRepositoryError:
+        return None
+
 def get_staged_diff():
     """
     Returns the staged diff (git diff --cached).

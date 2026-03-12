@@ -8,19 +8,21 @@ from archangel.ai_review import perform_review
 from archangel.formatted_output import display_review
 from archangel.naming_extractor import extract_methods_from_diff
 from archangel.commit_message import display_commit_suggestion, format_commit_message, handle_commit_confirmation
+from archangel.hooks import install_git_hook, remove_git_hook
 
 app = typer.Typer(help="ARCHANGEL: AI-powered architectural review assistant.")
 console = Console()
 
 @app.command()
 def review(
-    mock: bool = typer.Option(False, help="Use mock review data for demonstration purposes.")
+    mock: bool = typer.Option(False, help="Use mock review data for demonstration purposes."),
+    staged: bool = typer.Option(True, "--staged", help="Perform review of staged changes.")
 ):
     """
     Perform an AI-powered architectural review of the staged changes.
     """
     console.print("[bold blue]ARCHANGEL[/bold blue] is starting review...")
-    
+
     # 1. Extract staged diff
     diff = get_staged_diff() if not mock else ""
     if not diff and not mock:
@@ -153,6 +155,38 @@ def commit_msg(
     handle_commit_confirmation(full_message)
 
 @app.command()
+def install_hook():
+    """
+    Install a Git pre-commit hook that runs ARCHANGEL automatically.
+    """
+    console.print("Installing [bold blue]ARCHANGEL[/bold blue] Git hook...")
+    
+    success, message = install_git_hook()
+    
+    if success:
+        console.print("✓ Git repository detected")
+        console.print("✓ Hook created at .git/hooks/pre-commit")
+        console.print("✓ Hook is executable")
+        console.print("\n[green]ARCHANGEL will now run automatically before each commit.[/green]")
+        console.print("\nTo remove the hook, run: [cyan]archangel remove-hook[/cyan]")
+    else:
+        console.print(f"[red]Error installing hook:[/red] {message}")
+
+@app.command()
+def remove_hook():
+    """
+    Remove the ARCHANGEL Git pre-commit hook.
+    """
+    console.print("Removing [bold blue]ARCHANGEL[/bold blue] Git hook...")
+    
+    success, message = remove_git_hook()
+    
+    if success:
+        console.print(f"[green]{message}[/green]")
+    else:
+        console.print(f"[red]Error removing hook:[/red] {message}")
+
+@app.command()
 def info():
     """
     Display ARCHANGEL information and available features.
@@ -163,22 +197,25 @@ def info():
         title="[bold green]System Info[/bold green]",
         border_style="blue"
     ))
-    
+
     features = [
         "🔍 [bold white]Architectural Review:[/bold white] Analyses staged changes for structural issues.",
         "🏷️ [bold white]Naming Score:[/bold white] Evaluates naming quality of methods and functions (0-10).",
         "🏗️ [bold white]Architecture Awareness:[/bold white] Uses .architecture.md rules for project context.",
         "📝 [bold white]Commit Message AI:[/bold white] Automatically generates or improves commit messages.",
-        "🤖 [bold white]Multi-LLM Support:[/bold white] Support for OpenAI (GPT-4) and local models via Ollama."
+        "🤖 [bold white]Multi-LLM Support:[/bold white] Support for OpenAI (GPT-4) and local models via Ollama.",
+        "⚓ [bold white]Git Hook:[/bold white] Optional pre-commit hook for automated reviews."
     ]
     
     for feature in features:
         console.print(feature)
     
     console.print("\n[bold]Main Commands:[/bold]")
-    console.print("  [cyan]archangel review[/cyan]     Perform AI review of staged changes.")
-    console.print("  [cyan]archangel commit-msg[/cyan] Generate a commit message suggestion.")
-    console.print("  [cyan]archangel --help[/cyan]     Show more detailed usage information.")
+    console.print("  [cyan]archangel review[/cyan]       Perform AI review of staged changes.")
+    console.print("  [cyan]archangel commit-msg[/cyan]   Generate a commit message suggestion.")
+    console.print("  [cyan]archangel install-hook[/cyan] Install Git pre-commit hook.")
+    console.print("  [cyan]archangel remove-hook[/cyan]  Remove Git pre-commit hook.")
+    console.print("  [cyan]archangel --help[/cyan]       Show more detailed usage information.")
 
 if __name__ == "__main__":
     app()
