@@ -4,6 +4,7 @@ archangel/__init__.py
 archangel/ai_review.py
 archangel/architecture_context.py
 archangel/cli.py
+archangel/commit_message.py
 archangel/config.py
 archangel/formatted_output.py
 archangel/git_utils.py

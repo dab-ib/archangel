@@ -1,11 +1,13 @@
 import typer
 from rich.console import Console
-from archangel.git_utils import get_staged_diff
+from rich.panel import Panel
+from archangel.git_utils import get_staged_diff, get_staged_files
 from archangel.architecture_context import load_architecture_rules
-from archangel.prompt_builder import build_review_prompt
+from archangel.prompt_builder import build_review_prompt, build_commit_msg_prompt
 from archangel.ai_review import perform_review
 from archangel.formatted_output import display_review
 from archangel.naming_extractor import extract_methods_from_diff
+from archangel.commit_message import display_commit_suggestion, format_commit_message, handle_commit_confirmation
 
 app = typer.Typer(help="ARCHANGEL: AI-powered architectural review assistant.")
 console = Console()
@@ -99,12 +101,84 @@ def review(
     display_review(review_data)
 
 @app.command()
+def commit_msg(
+    mock: bool = typer.Option(False, help="Use mock commit message for demonstration purposes."),
+    message: str = typer.Option(None, "--message", "-m", help="Existing commit message to improve.")
+):
+    """
+    Generate an AI-powered commit message based on staged changes.
+    """
+    console.print("[bold blue]ARCHANGEL[/bold blue] is generating commit message...")
+
+    # 1. Extract staged diff and files
+    diff = get_staged_diff() if not mock else "dummy diff"
+    staged_files = get_staged_files() if not mock else ["models.py", "controllers.py"]
+
+    if not diff and not mock:
+        console.print("[yellow]No staged changes found to generate a commit message.[/yellow]")
+        return
+
+    # 2. Load architecture context (optional)
+    arch_rules = load_architecture_rules()
+
+    if mock:
+        console.print("[yellow]Using mock data...[/yellow]")
+        commit_data = {
+            "type": "feat",
+            "scope": "invoice",
+            "title": "add discount calculation to invoice totals",
+            "body": [
+                "introduce calculateDiscount() in InvoiceService",
+                "update controller response structure",
+                "adjust invoice total calculation"
+            ]
+        }
+    else:
+        # 3. Build prompt
+        system_prompt, user_prompt = build_commit_msg_prompt(diff, staged_files, arch_rules, message)
+
+        # 4. Perform AI generation
+        with console.status("[bold blue]Generating with LLM...[/bold blue]"):
+            try:
+                commit_data = perform_review(system_prompt, user_prompt)
+            except Exception as e:
+                console.print(f"[red]Error during AI generation:[/red] {e}")
+                return
+
+    # 5. Formatted output
+    display_commit_suggestion(commit_data)
+
+    # 6. Handle confirmation and commit
+    full_message = format_commit_message(commit_data)
+    handle_commit_confirmation(full_message)
+
+@app.command()
 def info():
     """
-    Display ARCHANGEL information.
+    Display ARCHANGEL information and available features.
     """
-    console.print("[bold blue]ARCHANGEL[/bold blue] v0.1.0")
-    console.print("AI-powered architectural review for your git diffs.")
+    console.print(Panel(
+        "[bold blue]ARCHANGEL[/bold blue] v0.1.0\n"
+        "AI-powered Git commit review assistant.",
+        title="[bold green]System Info[/bold green]",
+        border_style="blue"
+    ))
+    
+    features = [
+        "🔍 [bold white]Architectural Review:[/bold white] Analyses staged changes for structural issues.",
+        "🏷️ [bold white]Naming Score:[/bold white] Evaluates naming quality of methods and functions (0-10).",
+        "🏗️ [bold white]Architecture Awareness:[/bold white] Uses .architecture.md rules for project context.",
+        "📝 [bold white]Commit Message AI:[/bold white] Automatically generates or improves commit messages.",
+        "🤖 [bold white]Multi-LLM Support:[/bold white] Support for OpenAI (GPT-4) and local models via Ollama."
+    ]
+    
+    for feature in features:
+        console.print(feature)
+    
+    console.print("\n[bold]Main Commands:[/bold]")
+    console.print("  [cyan]archangel review[/cyan]     Perform AI review of staged changes.")
+    console.print("  [cyan]archangel commit-msg[/cyan] Generate a commit message suggestion.")
+    console.print("  [cyan]archangel --help[/cyan]     Show more detailed usage information.")
 
 if __name__ == "__main__":
     app()

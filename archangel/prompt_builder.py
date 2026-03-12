@@ -72,3 +72,62 @@ Example JSON output format:
     user_prompt += "\nPerform the review and return JSON as specified."
 
     return system_prompt, user_prompt
+
+def build_commit_msg_prompt(diff: str, staged_files: list, arch_rules: str = None, current_msg: str = None) -> tuple:
+    """
+    Constructs the prompt for generating a commit message.
+    """
+    system_prompt = """
+You are a Senior Staff Software Engineer writing clean, professional git commit messages.
+Your task is to analyze the provided git diff and generate a high-quality commit message.
+
+Follow the **Conventional Commits** format:
+<type>(<scope>): <short description>
+
+Optional bullet list describing the changes.
+
+Types:
+- feat: A new feature
+- fix: A bug fix
+- refactor: A code change that neither fixes a bug nor adds a feature
+- docs: Documentation only changes
+- test: Adding missing tests or correcting existing tests
+- chore: Changes to the build process or auxiliary tools and libraries
+- perf: A code change that improves performance
+
+Rules:
+- The title must be max 72 characters.
+- Use the imperative, present tense: "change" not "changed" nor "changes".
+- The scope should be a noun representing a section of the codebase (e.g., billing, auth, logic).
+- Bullet points should be concise and explain 'what' and 'why'.
+
+Output MUST be a valid JSON object with the following fields:
+- type: (feat | fix | refactor | docs | test | chore | perf)
+- scope: (string or null)
+- title: (short description)
+- body: (list of strings for bullet points)
+
+Example:
+{
+  "type": "feat",
+  "scope": "invoice",
+  "title": "add discount calculation to invoice totals",
+  "body": [
+    "introduce calculateDiscount() in InvoiceService",
+    "update controller response structure",
+    "adjust invoice total calculation"
+  ]
+}
+"""
+    user_prompt = f"### STAGED FILES:\n{', '.join(staged_files)}\n\n"
+    
+    if arch_rules:
+        user_prompt += f"### ARCHITECTURE CONTEXT:\n{arch_rules}\n\n"
+        
+    if current_msg:
+        user_prompt += f"### CURRENT COMMIT MESSAGE (to be improved):\n{current_msg}\n\n"
+        
+    user_prompt += f"### GIT DIFF:\n{diff}\n\n"
+    user_prompt += "Generate the commit message and return JSON as specified."
+    
+    return system_prompt, user_prompt

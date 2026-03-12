@@ -17,6 +17,38 @@ def get_staged_diff():
         print(f"Error extracting git diff: {e}")
         sys.exit(1)
 
+def get_staged_files():
+    """
+    Returns a list of staged files.
+    """
+    try:
+        repo = git.Repo(search_parent_directories=True)
+        # Get list of staged files
+        staged_files = [item.a_path for item in repo.index.diff("HEAD")]
+        return staged_files
+    except git.InvalidGitRepositoryError:
+        return []
+    except Exception:
+        # Fallback if HEAD doesn't exist (initial commit)
+        try:
+            repo = git.Repo(search_parent_directories=True)
+            staged_files = [item.a_path for item in repo.index.diff(None, staged=True)]
+            return staged_files
+        except Exception:
+            return []
+
+def commit_changes(message: str):
+    """
+    Commits staged changes with the given message.
+    """
+    try:
+        repo = git.Repo(search_parent_directories=True)
+        repo.index.commit(message)
+        return True
+    except Exception as e:
+        print(f"Error committing changes: {e}")
+        return False
+
 if __name__ == "__main__":
     # Test it
     print(get_staged_diff())
