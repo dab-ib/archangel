@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archangel"
+version = "0.1.0"
+description = "AI-powered Git commit review assistant"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "GitPython",
+    "rich",
+    "typer",
+    "requests",
+    "python-dotenv",
+]
+
+[project.scripts]
+archangel = "archangel.cli:app"
