@@ -7,6 +7,7 @@ archangel/cli.py
 archangel/config.py
 archangel/formatted_output.py
 archangel/git_utils.py
+archangel/naming_extractor.py
 archangel/prompt_builder.py
 archangel.egg-info/PKG-INFO
 archangel.egg-info/SOURCES.txt

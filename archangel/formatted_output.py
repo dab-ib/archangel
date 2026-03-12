@@ -54,8 +54,14 @@ def display_review(review_data):
         header = Text(f"{icon} {severity.capitalize()}: {issue.get('title', 'No Title')}", style=f"bold {color}")
         
         details = f"[bold]File:[/bold] {issue.get('file', 'N/A')}\n"
-        details += f"[bold]Line:[/bold] {issue.get('line', 'N/A')}\n\n"
-        details += f"{issue.get('explanation', '')}\n\n"
+        details += f"[bold]Line:[/bold] {issue.get('line', 'N/A')}\n"
+        
+        if issue.get("category") == "naming" and issue.get("symbol_name"):
+            details += f"[bold]Method:[/bold] {issue.get('symbol_name')}\n"
+            if issue.get("naming_score") is not None:
+                details += f"[bold]Score:[/bold] {issue.get('naming_score')}/10\n"
+        
+        details += f"\n{issue.get('explanation', '')}\n\n"
         details += f"[bold green]Recommendation:[/bold green]\n{issue.get('suggested_improvement', '')}"
         
         console.print(Panel(details, title=header, border_style=color))
