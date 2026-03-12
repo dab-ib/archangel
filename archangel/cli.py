@@ -1,7 +1,8 @@
+import os
 import typer
 from rich.console import Console
 from rich.panel import Panel
-from archangel.git_utils import get_staged_diff, get_staged_files
+from archangel.git_utils import get_staged_diff, get_staged_files, get_hooks_dir
 from archangel.architecture_context import load_architecture_rules
 from archangel.prompt_builder import build_review_prompt, build_commit_msg_prompt
 from archangel.ai_review import perform_review
@@ -11,7 +12,7 @@ from archangel.commit_message import display_commit_suggestion, format_commit_me
 from archangel.hooks import install_git_hook, remove_git_hook
 
 app = typer.Typer(help="ARCHANGEL: AI-powered architectural review assistant.")
-console = Console()
+console = Console(force_terminal=True) if os.getenv("ARCHANGEL_FORCE_COLOR") else Console()
 
 @app.command()
 def review(
@@ -92,7 +93,15 @@ def review(
         system_prompt, user_prompt = build_review_prompt(diff, arch_rules, extracted_methods)
 
         # 5. Perform AI review
-        with console.status("[bold blue]Analyzing with LLM...[/bold blue]"):
+        if console.is_terminal:
+            with console.status("[bold blue]Analyzing with LLM...[/bold blue]"):
+                try:
+                    review_data = perform_review(system_prompt, user_prompt)
+                except Exception as e:
+                    console.print(f"[red]Error during AI review:[/red] {e}")
+                    return
+        else:
+            console.print("[bold blue]Analyzing with LLM...[/bold blue]")
             try:
                 review_data = perform_review(system_prompt, user_prompt)
             except Exception as e:
@@ -105,7 +114,8 @@ def review(
 @app.command()
 def commit_msg(
     mock: bool = typer.Option(False, help="Use mock commit message for demonstration purposes."),
-    message: str = typer.Option(None, "--message", "-m", help="Existing commit message to improve.")
+    message: str = typer.Option(None, "--message", "-m", help="Existing commit message to improve."),
+    update_file: str = typer.Option(None, "--update-file", help="Update this file with the suggestion instead of committing.")
 ):
     """
     Generate an AI-powered commit message based on staged changes.
@@ -140,7 +150,15 @@ def commit_msg(
         system_prompt, user_prompt = build_commit_msg_prompt(diff, staged_files, arch_rules, message)
 
         # 4. Perform AI generation
-        with console.status("[bold blue]Generating with LLM...[/bold blue]"):
+        if console.is_terminal:
+            with console.status("[bold blue]Generating with LLM...[/bold blue]"):
+                try:
+                    commit_data = perform_review(system_prompt, user_prompt)
+                except Exception as e:
+                    console.print(f"[red]Error during AI generation:[/red] {e}")
+                    return
+        else:
+            console.print("[bold blue]Generating with LLM...[/bold blue]")
             try:
                 commit_data = perform_review(system_prompt, user_prompt)
             except Exception as e:
@@ -150,41 +168,88 @@ def commit_msg(
     # 5. Formatted output
     display_commit_suggestion(commit_data)
 
-    # 6. Handle confirmation and commit
+    # 6. Handle confirmation and commit/update
     full_message = format_commit_message(commit_data)
-    handle_commit_confirmation(full_message)
+    handle_commit_confirmation(full_message, update_file=update_file)
+
+@app.command()
+def validate_commit_msg(
+    file: str = typer.Argument(..., help="Path to the commit message file.")
+):
+    """
+    Validate a commit message file for Conventional Commits format.
+    Used by the Git commit-msg hook.
+    """
+    try:
+        import os
+        if not os.path.exists(file):
+            console.print(f"[red]Commit message file not found:[/red] {file}")
+            raise typer.Exit(code=1)
+
+        with open(file, "r") as f:
+            content = f.read().strip()
+        
+        if not content:
+            console.print("[red]Commit message is empty.[/red]")
+            raise typer.Exit(code=1)
+
+        # Simple validation for now
+        import re
+        pattern = r'^(feat|fix|refactor|docs|test|chore|perf|ci|style|build)(\([\w\-]+\))?: .+'
+        first_line = content.split('\n')[0]
+        
+        if not bool(re.match(pattern, first_line)):
+            console.print(f"[red]Invalid commit message format.[/red]")
+            console.print(f"Message start: [yellow]{first_line}[/yellow]")
+            console.print("\nExpected format: [bold]<type>(scope): <description>[/bold]")
+            console.print("Types: feat, fix, refactor, docs, test, chore, perf, ci, style, build")
+            console.print("Example: [green]feat(auth): add login functionality[/green]")
+            raise typer.Exit(code=1)
+        
+        console.print("[green]✓ Commit message follows Conventional Commits.[/green]")
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[red]Error validating commit message:[/red] {e}")
+        raise typer.Exit(code=1)
 
 @app.command()
 def install_hook():
     """
-    Install a Git pre-commit hook that runs ARCHANGEL automatically.
+    Install Git hooks (pre-commit and commit-msg) that run ARCHANGEL automatically.
     """
-    console.print("Installing [bold blue]ARCHANGEL[/bold blue] Git hook...")
+    console.print("Installing [bold blue]ARCHANGEL[/bold blue] Git hooks...")
     
     success, message = install_git_hook()
     
     if success:
-        console.print("✓ Git repository detected")
-        console.print("✓ Hook created at .git/hooks/pre-commit")
-        console.print("✓ Hook is executable")
-        console.print("\n[green]ARCHANGEL will now run automatically before each commit.[/green]")
-        console.print("\nTo remove the hook, run: [cyan]archangel remove-hook[/cyan]")
+        hooks_dir = get_hooks_dir()
+        console.print(f"✓ Hooks directory detected: [cyan]{hooks_dir}[/cyan]")
+        console.print("✓ pre-commit hook updated")
+        console.print("✓ commit-msg hook updated")
+        console.print("✓ hook files are executable")
+        console.print("\nARCHANGEL will now:")
+        console.print("- [bold]review code[/bold] before commit")
+        console.print("- [bold]validate commit messages[/bold] during commit")
+        console.print("\nTo remove the hooks, run: [cyan]archangel remove-hook[/cyan]")
     else:
-        console.print(f"[red]Error installing hook:[/red] {message}")
+        console.print(f"[red]Error installing hooks:[/red] {message}")
 
 @app.command()
 def remove_hook():
     """
-    Remove the ARCHANGEL Git pre-commit hook.
+    Remove the ARCHANGEL Git hooks.
     """
-    console.print("Removing [bold blue]ARCHANGEL[/bold blue] Git hook...")
+    console.print("Removing [bold blue]ARCHANGEL[/bold blue] Git hooks...")
     
     success, message = remove_git_hook()
     
     if success:
-        console.print(f"[green]{message}[/green]")
+        console.print(f"✓ pre-commit ARCHANGEL section removed")
+        console.print(f"✓ commit-msg ARCHANGEL section removed")
+        console.print("\n[green]ARCHANGEL hook integration removed.[/green]")
     else:
-        console.print(f"[red]Error removing hook:[/red] {message}")
+        console.print(f"[red]Error removing hooks:[/red] {message}")
 
 @app.command()
 def info():
@@ -204,7 +269,7 @@ def info():
         "🏗️ [bold white]Architecture Awareness:[/bold white] Uses .architecture.md rules for project context.",
         "📝 [bold white]Commit Message AI:[/bold white] Automatically generates or improves commit messages.",
         "🤖 [bold white]Multi-LLM Support:[/bold white] Support for OpenAI (GPT-4) and local models via Ollama.",
-        "⚓ [bold white]Git Hook:[/bold white] Optional pre-commit hook for automated reviews."
+        "⚓ [bold white]Git Hooks:[/bold white] Automated review and commit message validation."
     ]
     
     for feature in features:
@@ -213,8 +278,9 @@ def info():
     console.print("\n[bold]Main Commands:[/bold]")
     console.print("  [cyan]archangel review[/cyan]       Perform AI review of staged changes.")
     console.print("  [cyan]archangel commit-msg[/cyan]   Generate a commit message suggestion.")
-    console.print("  [cyan]archangel install-hook[/cyan] Install Git pre-commit hook.")
-    console.print("  [cyan]archangel remove-hook[/cyan]  Remove Git pre-commit hook.")
+    console.print("  [cyan]archangel validate-commit-msg[/cyan] Validate a commit message file.")
+    console.print("  [cyan]archangel install-hook[/cyan] Install Git hooks (pre-commit, commit-msg).")
+    console.print("  [cyan]archangel remove-hook[/cyan]  Remove Git hooks.")
     console.print("  [cyan]archangel --help[/cyan]       Show more detailed usage information.")
 
 if __name__ == "__main__":

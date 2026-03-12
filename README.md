@@ -11,7 +11,7 @@ ARCHANGEL ist ein Werkzeug für Entwickler, das gestagede Code-Änderungen (Git 
 - 🏗️ **Architecture Awareness**: Integriert Regeln aus einer `.architecture.md` Datei, um projektspezifische Richtlinien durchzusetzen.
 - 📝 **Commit Message AI**: Generiert oder verbessert Commit-Nachrichten automatisch basierend auf dem Diff im "Conventional Commits" Format.
 - 🤖 **Multi-LLM Support**: Funktioniert mit OpenAI (GPT-4) oder lokalen Modellen via Ollama.
-- ⚓ **Git Hook**: Optionaler pre-commit Hook für automatische Reviews vor jedem Commit.
+- ⚓ **Git Hooks**: Optionale pre-commit und commit-msg Hooks für automatische Reviews und Commit-Message-Validierung.
 - 🎨 **Developer-friendly CLI**: Übersichtliche, farbige Ausgabe mit `rich`.
 
 ## Installation
@@ -69,16 +69,18 @@ Erhalte eine Übersicht über die Features und den Status von ARCHANGEL:
 archangel info
 ```
 
-### 4. Git Pre-commit Hook installieren (Optional)
-Damit ARCHANGEL automatisch vor jedem Commit deine Änderungen prüft, kannst du einen Git-Hook installieren:
+### 4. Git Hooks installieren (Optional)
+Damit ARCHANGEL automatisch vor jedem Commit deine Änderungen prüft und deine Commit-Nachrichten validiert, kannst du Git-Hooks installieren:
 
 ```bash
 archangel install-hook
 ```
 
-Der Hook führt `archangel review` aus, blockiert den Commit aber niemals (immer Exit-Code 0), sondern gibt wertvolles Feedback vor dem Absenden.
+Dies installiert:
+- **pre-commit**: Führt `archangel review` aus.
+- **commit-msg**: Prüft die Commit-Nachricht auf das "Conventional Commits" Format. Falls das Format nicht passt, schlägt ARCHANGEL eine verbesserte Nachricht vor, die du direkt übernehmen kannst. Commits werden dabei nicht blockiert.
 
-Zum Entfernen des Hooks:
+Zum Entfernen der Hooks:
 ```bash
 archangel remove-hook
 ```

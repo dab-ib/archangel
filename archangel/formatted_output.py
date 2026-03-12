@@ -1,8 +1,9 @@
+import os
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-console = Console()
+console = Console(force_terminal=True) if os.getenv("ARCHANGEL_FORCE_COLOR") else Console()
 
 def display_review(review_data):
     """
@@ -43,25 +44,25 @@ def display_review(review_data):
         severity = issue.get("severity", "info").lower()
         color = "white"
         icon = "ℹ"
-        
+
         if severity == "warning":
             color = "yellow"
             icon = "⚠"
         elif severity == "risk":
             color = "red"
             icon = "❌"
-            
+
         header = Text(f"{icon} {severity.capitalize()}: {issue.get('title', 'No Title')}", style=f"bold {color}")
-        
+
         details = f"[bold]File:[/bold] {issue.get('file', 'N/A')}\n"
         details += f"[bold]Line:[/bold] {issue.get('line', 'N/A')}\n"
-        
+
         if issue.get("category") == "naming" and issue.get("symbol_name"):
             details += f"[bold]Method:[/bold] {issue.get('symbol_name')}\n"
             if issue.get("naming_score") is not None:
                 details += f"[bold]Score:[/bold] {issue.get('naming_score')}/10\n"
-        
+
         details += f"\n{issue.get('explanation', '')}\n\n"
         details += f"[bold green]Recommendation:[/bold green]\n{issue.get('suggested_improvement', '')}"
-        
+
         console.print(Panel(details, title=header, border_style=color))
