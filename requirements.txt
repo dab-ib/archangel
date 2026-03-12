@@ -1,0 +1,5 @@
+GitPython
+rich
+typer
+openai
+python-dotenv
