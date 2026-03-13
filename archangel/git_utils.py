@@ -1,6 +1,44 @@
 import git
 import sys
 import os
+import re
+
+def format_diff_with_line_numbers(diff_text: str) -> str:
+    """
+    Annotates a git diff with line numbers for the target file.
+    This helps LLMs to identify the exact line of an issue.
+    """
+    lines = diff_text.splitlines()
+    annotated_lines = []
+    current_line = 0
+    
+    for line in lines:
+        # Detect file header
+        if line.startswith("+++ b/"):
+            annotated_lines.append(line)
+            current_line = 0
+            continue
+        
+        # Hunk header
+        hunk_match = re.match(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@', line)
+        if hunk_match:
+            annotated_lines.append(line)
+            current_line = int(hunk_match.group(1))
+            continue
+            
+        # Content lines
+        if line.startswith("+") and not line.startswith("+++"):
+            annotated_lines.append(f"{current_line:4d}: {line}")
+            current_line += 1
+        elif line.startswith("-") and not line.startswith("---"):
+            annotated_lines.append(f"    : {line}")
+        elif line.startswith(" "):
+            annotated_lines.append(f"{current_line:4d}: {line}")
+            current_line += 1
+        else:
+            annotated_lines.append(line)
+            
+    return "\n".join(annotated_lines)
 
 def get_repo_root():
     """

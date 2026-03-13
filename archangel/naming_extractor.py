@@ -25,56 +25,72 @@ def extract_methods_from_diff(diff_text: str):
     """
     candidates = []
     current_file = None
+    current_line = 0
     
     lines = diff_text.splitlines()
     for i, line in enumerate(lines):
         # Detect file name
         if line.startswith("+++ b/"):
             current_file = line[6:]
+            current_line = 0
             continue
         
-        # Only look at added/modified lines in the diff
-        if not line.startswith("+") or line.startswith("+++"):
+        # Hunk header
+        hunk_match = re.match(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@', line)
+        if hunk_match:
+            current_line = int(hunk_match.group(1))
             continue
             
-        clean_line = line[1:].strip()
+        if not current_file:
+            continue
+
+        # Detect line type
+        is_added = line.startswith("+") and not line.startswith("+++")
+        is_context = line.startswith(" ")
         
-        # Determine language by extension
-        lang = None
-        if current_file:
+        if is_added or is_context:
+            clean_line = line[1:].strip()
+            
+            # Determine language by extension
+            lang = None
             if current_file.endswith(".py"): lang = "python"
             elif current_file.endswith(".java"): lang = "java"
             elif current_file.endswith(".js"): lang = "javascript"
             elif current_file.endswith(".ts") or current_file.endswith(".tsx"): lang = "typescript"
             
-        if not lang:
-            continue
+            if lang:
+                for pattern in PATTERNS.get(lang, []):
+                    match = re.search(pattern, clean_line)
+                    if match:
+                        method_name = match.group(1)
+                        # Skip common keywords
+                        if method_name not in ["if", "for", "while", "switch", "catch", "return"]:
+                            # Extract snippet
+                            snippet_lines = []
+                            # Include the current line (signature)
+                            snippet_lines.append(line[1:])
+                            # Look ahead for a few lines (added or context)
+                            for j in range(i + 1, min(i + 6, len(lines))):
+                                if lines[j].startswith("+") or lines[j].startswith(" "):
+                                    snippet_lines.append(lines[j][1:])
+                                else:
+                                    break
+                            snippet = "\n".join(snippet_lines)
+                            
+                            candidates.append({
+                                "name": method_name,
+                                "file": current_file,
+                                "line": current_line,
+                                "snippet": snippet
+                            })
+                            break
             
-        for pattern in PATTERNS.get(lang, []):
-            match = re.search(pattern, clean_line)
-            if match:
-                method_name = match.group(1)
-                # Skip common keywords that might match the pattern
-                if method_name in ["if", "for", "while", "switch", "catch", "return"]:
-                    continue
-                
-                # Extract a small snippet (current line + next few lines if they are also added)
-                snippet_lines = []
-                for j in range(i, min(i + 5, len(lines))):
-                    if lines[j].startswith("+"):
-                        snippet_lines.append(lines[j][1:])
-                    else:
-                        break
-                snippet = "\n".join(snippet_lines)
-                
-                # Line number is tricky in diff, we'll use a placeholder or best guess
-                # For now, let's just say "N/A" or try to find the hunk header
-                candidates.append({
-                    "name": method_name,
-                    "file": current_file,
-                    "line": "N/A", # Will be improved if possible
-                    "snippet": snippet
-                })
-                break # Only one pattern per line
-                
+            current_line += 1
+        elif line.startswith("-"):
+            # Removed line - skip in target line count
+            continue
+        elif not line.startswith("---"):
+            # Context line
+            current_line += 1
+            
     return candidates
