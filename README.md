@@ -2,106 +2,106 @@
 
 **AI-powered Git commit review assistant.**
 
-ARCHANGEL ist ein Werkzeug für Entwickler, das gestagede Code-Änderungen (Git Diffs) analysiert und architektonisches sowie semantisches Feedback gibt, das herkömmliche statische Analyse-Tools oft übersehen.
+ARCHANGEL is a developer tool that analyzes staged code changes (Git diffs) and provides architectural and semantic feedback that traditional static analysis tools often miss.
 
-## Hauptfunktionen
+## Key Features
 
-- 🔍 **Architectural Review**: Analysiert gestagede Änderungen auf strukturelle Probleme, Komplexität und Architekturverletzungen.
-- 🏷️ **Naming Score**: Bewertet die Benennungsqualität von Methoden und Funktionen auf einer Skala von 0-10.
-- 🏗️ **Architecture Awareness**: Integriert Regeln aus einer `.architecture.md` Datei, um projektspezifische Richtlinien durchzusetzen.
-- 📝 **Commit Message AI**: Generiert oder verbessert Commit-Nachrichten automatisch basierend auf dem Diff im "Conventional Commits" Format.
-- 🤖 **Multi-LLM Support**: Funktioniert mit OpenAI (GPT-4) oder lokalen Modellen via Ollama.
-- ⚓ **Git Hooks**: Optionale pre-commit und commit-msg Hooks für automatische Reviews und Commit-Message-Validierung.
-- 🎨 **Developer-friendly CLI**: Übersichtliche, farbige Ausgabe mit `rich`.
+- 🔍 **Architectural Review**: Analyzes staged changes for structural issues, complexity, and architectural violations.
+- 🏷️ **Naming Score**: Evaluates naming quality of methods and functions on a scale of 0-10.
+- 🏗️ **Architecture Awareness**: Integrates rules from a `.architecture.md` file to enforce project-specific guidelines.
+- 📝 **Commit Message AI**: Automatically generates or improves commit messages based on the diff in "Conventional Commits" format.
+- 🤖 **Multi-LLM Support**: Works with OpenAI (GPT-4) or local models via Ollama.
+- ⚓ **Git Hooks**: Optional pre-commit and commit-msg hooks for automatic reviews and commit message validation.
+- 🎨 **Developer-friendly CLI**: Clear, colorful output using `rich`.
 
 ## Installation
 
-Erstelle zunächst eine virtuelle Umgebung und aktiviere sie (empfohlen, um Konflikte mit dem System-Python zu vermeiden):
+First, create a virtual environment and activate it (recommended to avoid conflicts with system Python):
 
 ```bash
 python -m venv venv
 source venv/bin/activate
 ```
 
-Installiere dann das Tool lokal im Editier-Modus, um den `archangel` Befehl nutzen zu können:
+Then install the tool locally in editable mode to use the `archangel` command:
 
 ```bash
 pip install -e .
 ```
 
-## Verwendung
+## Usage
 
-Für eine schnelle Übersicht aller Befehle und Optionen verwende die integrierte Hilfe:
+For a quick overview of all commands and options, use the built-in help:
 
 ```bash
 archangel --help
 ```
 
-### 1. Code Review durchführen
-Gehe in dein Git-Repository, stage deine Änderungen und führe den Review aus:
+### 1. Perform Code Review
+Go to your Git repository, stage your changes, and run the review:
 
 ```bash
 git add .
 archangel review
 ```
 
-Verwende `--mock` für eine sofortige Demonstration ohne API-Konfiguration:
+Use `--mock` for an instant demonstration without API configuration:
 ```bash
 archangel review --mock
 ```
 
-### 2. Commit-Nachricht generieren
-Lass ARCHANGEL eine passende Commit-Nachricht für deine gestageden Änderungen vorschlagen:
+### 2. Generate Commit Message
+Let ARCHANGEL suggest a suitable commit message for your staged changes:
 
 ```bash
 archangel commit-msg
 ```
 
-Du kannst auch eine bestehende Nachricht verbessern lassen:
+You can also improve an existing message:
 ```bash
 archangel commit-msg -m "fix stuff"
 ```
 
-### 3. Systeminformationen anzeigen
-Erhalte eine Übersicht über die Features und den Status von ARCHANGEL:
+### 3. Display System Information
+Get an overview of ARCHANGEL's features and status:
 
 ```bash
 archangel info
 ```
 
-### 4. Git Hooks installieren (Optional)
-Damit ARCHANGEL automatisch vor jedem Commit deine Änderungen prüft und deine Commit-Nachrichten validiert, kannst du Git-Hooks installieren:
+### 4. Install Git Hooks (Optional)
+To have ARCHANGEL automatically check your changes before each commit and validate your commit messages, you can install Git hooks:
 
 ```bash
 archangel install-hook
 ```
 
-Dies installiert:
-- **pre-commit**: Führt `archangel review` aus.
-- **commit-msg**: Prüft die Commit-Nachricht auf das "Conventional Commits" Format. Falls das Format nicht passt, schlägt ARCHANGEL eine verbesserte Nachricht vor, die du direkt übernehmen kannst. Commits werden dabei nicht blockiert.
+This installs:
+- **pre-commit**: Runs `archangel review`.
+- **commit-msg**: Checks the commit message for "Conventional Commits" format. If the format doesn't match, ARCHANGEL suggests an improved message that you can accept directly. Commits are not blocked in this process.
 
-Zum Entfernen der Hooks:
+To remove the hooks:
 ```bash
 archangel remove-hook
 ```
 
-## Konfiguration
+## Configuration
 
-Erstelle eine `.env` Datei im Installationsverzeichnis von ARCHANGEL (oder setze Umgebungsvariablen):
+Create a `.env` file in the ARCHANGEL installation directory (or set environment variables):
 
 ```env
 OPENAI_API_KEY=your_key_here
-ARCHANGEL_PROVIDER=openai # oder ollama
-ARCHANGEL_MODEL=gpt-4-turbo-preview # oder dein lokales Modell (z.B. llama3)
+ARCHANGEL_PROVIDER=openai # or ollama
+ARCHANGEL_MODEL=gpt-4-turbo-preview # or your local model (e.g., llama3)
 OLLAMA_BASE_URL=http://localhost:11434
 ```
 
-## Architektur-Regeln
+## Architecture Rules
 
-Du kannst eine `.architecture.md` Datei im Stammverzeichnis deines Zielprojekts erstellen, um spezifische Regeln zu definieren, die die KI prüfen soll. Beispiel:
+You can create a `.architecture.md` file in the root directory of your project to define specific rules for the AI to check. Example:
 
 ```markdown
-- Controller dürfen keine Business-Logik enthalten.
-- Services orchestrieren die Domain-Logik.
-- Repositories sind die einzigen Klassen, die auf die Persistenz zugreifen.
+- Controllers must not contain business logic.
+- Services orchestrate domain logic.
+- Repositories are the only classes that access persistence.
 ```
