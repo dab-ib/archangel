@@ -17,7 +17,7 @@ Currently this project is completly vibe coded for the https://www.devland.eu/ c
 - ⚓ **Git Hooks**: Optional pre-commit and commit-msg hooks for automatic reviews and commit message validation.
 - 🎨 **Developer-friendly CLI**: Clear, colorful output using `rich`.
 
-## Installation
+## Installation + Configuration
 
 First, create a virtual environment and activate it (recommended to avoid conflicts with system Python):
 
@@ -25,6 +25,19 @@ First, create a virtual environment and activate it (recommended to avoid confli
 python -m venv venv
 source venv/bin/activate
 ```
+
+### Configuration
+
+Create a `.env` file in the ARCHANGEL installation directory (or set environment variables):
+
+```env
+OPENAI_API_KEY=your_key_here
+ARCHANGEL_PROVIDER=openai # or ollama
+ARCHANGEL_MODEL=gpt-4-turbo-preview # or your local model (e.g., llama3)
+OLLAMA_BASE_URL=http://localhost:11434
+```
+
+### Make command accessible in your shell
 
 Then install the tool locally in editable mode to use the `archangel` command:
 
@@ -38,6 +51,16 @@ For a quick overview of all commands and options, use the built-in help:
 
 ```bash
 archangel --help
+```
+
+### Architecture Rules
+
+You can create a `.architecture.md` file in the root directory of your project to define specific rules for the AI to check. Example:
+
+```markdown
+- Controllers must not contain business logic.
+- Services orchestrate domain logic.
+- Repositories are the only classes that access persistence.
 ```
 
 ### 1. Perform Code Review
@@ -86,25 +109,4 @@ This installs:
 To remove the hooks:
 ```bash
 archangel remove-hook
-```
-
-## Configuration
-
-Create a `.env` file in the ARCHANGEL installation directory (or set environment variables):
-
-```env
-OPENAI_API_KEY=your_key_here
-ARCHANGEL_PROVIDER=openai # or ollama
-ARCHANGEL_MODEL=gpt-4-turbo-preview # or your local model (e.g., llama3)
-OLLAMA_BASE_URL=http://localhost:11434
-```
-
-## Architecture Rules
-
-You can create a `.architecture.md` file in the root directory of your project to define specific rules for the AI to check. Example:
-
-```markdown
-- Controllers must not contain business logic.
-- Services orchestrate domain logic.
-- Repositories are the only classes that access persistence.
 ```
