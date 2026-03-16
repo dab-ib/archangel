@@ -4,6 +4,9 @@
 
 ARCHANGEL is a developer tool that analyzes staged code changes (Git diffs) and provides architectural and semantic feedback that traditional static analysis tools often miss.
 
+## !! DISCLAIMER !!
+Currently this project was completly vibe coded for the https://www.devland.eu/ conference 2026 (AI-Vibecoding Challenge). Use it with caution! We will take care of it during the next couple of weeks.
+
 ## Key Features
 
 - 🔍 **Architectural Review**: Analyzes staged changes for structural issues, complexity, and architectural violations.
