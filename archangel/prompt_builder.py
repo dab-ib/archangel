@@ -1,15 +1,21 @@
 from archangel.git_utils import format_diff_with_line_numbers
 
-def build_review_prompt(diff: str, architecture_rules: str, extracted_methods: list = None) -> str:
+def build_review_prompt(
+    diff: str,
+    architecture_rules: str,
+    extracted_methods: list = None,
+    review_scope: str = "staged changes",
+    max_issues: int = 5
+) -> str:
     """
     Constructs the LLM prompt with the given diff and architectural rules.
     """
     # Annotate diff with line numbers
     diff_annotated = format_diff_with_line_numbers(diff)
 
-    system_prompt = """
+    system_prompt = f"""
 You are a Senior Staff Software Engineer performing a strict code review.
-Review the provided git diff against the following criteria:
+Review the provided git diff for {review_scope} against the following criteria:
 
 1. Naming quality:
    - Does the method/function name clearly express its intent?
@@ -32,7 +38,7 @@ Review the provided git diff against the following criteria:
 6. Unexpected side effects
 7. Maintainability risks
 
-Limit the output to max 5 issues.
+Limit the output to max {max_issues} issues.
 Avoid reporting naming issues when the name is already clear or the method is trivial (e.g. getters/setters).
 
 Output MUST be a valid JSON list of objects. Each object MUST have these fields:

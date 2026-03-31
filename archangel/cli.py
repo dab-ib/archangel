@@ -2,7 +2,7 @@ import os
 import typer
 from rich.console import Console
 from rich.panel import Panel
-from archangel.git_utils import get_staged_diff, get_staged_files, get_hooks_dir
+from archangel.git_utils import get_staged_diff, get_staged_files, get_hooks_dir, split_diff_into_review_units
 from archangel.architecture_context import load_architecture_rules
 from archangel.prompt_builder import build_review_prompt, build_commit_msg_prompt
 from archangel.ai_review import perform_review
@@ -10,6 +10,7 @@ from archangel.formatted_output import display_review
 from archangel.naming_extractor import extract_methods_from_diff
 from archangel.commit_message import display_commit_suggestion, format_commit_message, handle_commit_confirmation
 from archangel.hooks import install_git_hook, remove_git_hook
+from archangel.review_processing import aggregate_review_findings
 
 app = typer.Typer(help="ARCHANGEL: AI-powered architectural review assistant.")
 console = Console(force_terminal=True) if os.getenv("ARCHANGEL_FORCE_COLOR") else Console()
@@ -17,7 +18,11 @@ console = Console(force_terminal=True) if os.getenv("ARCHANGEL_FORCE_COLOR") els
 @app.command()
 def review(
     mock: bool = typer.Option(False, help="Use mock review data for demonstration purposes."),
-    staged: bool = typer.Option(True, "--staged", help="Perform review of staged changes.")
+    staged: bool = typer.Option(True, "--staged", help="Perform review of staged changes."),
+    max_files: int = typer.Option(None, help="Limit review to the first N changed files."),
+    max_hunks: int = typer.Option(None, help="Limit review to the first N diff hunks."),
+    top_issues: int = typer.Option(10, help="Show at most N aggregated issues."),
+    file_summary: bool = typer.Option(True, "--file-summary/--no-file-summary", help="Show a per-file risk summary.")
 ):
     """
     Perform an AI-powered architectural review of the staged changes.
@@ -39,77 +44,105 @@ def review(
 
     if mock:
         console.print("[yellow]Using mock data...[/yellow]")
-        review_data = [
-            {
-                "category": "architecture",
-                "severity": "warning",
-                "title": "Business logic in controller",
-                "file": "controllers.py",
-                "line": 4,
-                "explanation": "Validation and discount calculation logic found in add_product method. Controllers should only handle requests and responses.",
-                "suggested_improvement": "Move discount calculation to a Service class."
-            },
-            {
-                "category": "naming",
-                "severity": "risk",
-                "title": "Meaningless method name",
-                "file": "services.py",
-                "line": 23,
-                "symbol_name": "do_stuff",
-                "naming_score": 2,
-                "explanation": "The method name 'do_stuff' is too generic and doesn't reveal that it formats a date string.",
-                "suggested_improvement": "rename to format_date_to_long_string"
-            },
-            {
-                "category": "naming",
-                "severity": "risk",
-                "title": "Misleading method intent",
-                "file": "controllers.py",
-                "line": 26,
-                "symbol_name": "get_user_status",
-                "naming_score": 1,
-                "explanation": "The method 'get_user_status' suggests a read-only operation, but the implementation actually performs a sensitive update (password reset token).",
-                "suggested_improvement": "rename to reset_user_password_token or move the update logic to a service."
-            },
-            {
-                "category": "naming",
-                "severity": "warning",
-                "title": "Vague method name",
-                "file": "models.py",
-                "line": 16,
-                "symbol_name": "calculate",
-                "naming_score": 5,
-                "explanation": "The name 'calculate' is too vague for a method that performs specific arithmetic based on conditions.",
-                "suggested_improvement": "rename to calculate_offset_or_sum"
-            }
-        ]
+        review_data = {
+            "issues": [
+                {
+                    "category": "architecture",
+                    "severity": "warning",
+                    "title": "Business logic in controller",
+                    "file": "controllers.py",
+                    "line": 4,
+                    "explanation": "Validation and discount calculation logic found in add_product method. Controllers should only handle requests and responses.",
+                    "suggested_improvement": "Move discount calculation to a Service class."
+                },
+                {
+                    "category": "naming",
+                    "severity": "risk",
+                    "title": "Meaningless method name",
+                    "file": "services.py",
+                    "line": 23,
+                    "symbol_name": "do_stuff",
+                    "naming_score": 2,
+                    "explanation": "The method name 'do_stuff' is too generic and doesn't reveal that it formats a date string.",
+                    "suggested_improvement": "rename to format_date_to_long_string"
+                },
+                {
+                    "category": "naming",
+                    "severity": "risk",
+                    "title": "Misleading method intent",
+                    "file": "controllers.py",
+                    "line": 26,
+                    "symbol_name": "get_user_status",
+                    "naming_score": 1,
+                    "explanation": "The method 'get_user_status' suggests a read-only operation, but the implementation actually performs a sensitive update (password reset token).",
+                    "suggested_improvement": "rename to reset_user_password_token or move the update logic to a service."
+                },
+                {
+                    "category": "naming",
+                    "severity": "warning",
+                    "title": "Vague method name",
+                    "file": "models.py",
+                    "line": 16,
+                    "symbol_name": "calculate",
+                    "naming_score": 5,
+                    "explanation": "The name 'calculate' is too vague for a method that performs specific arithmetic based on conditions.",
+                    "suggested_improvement": "rename to calculate_offset_or_sum"
+                }
+            ],
+            "file_summaries": [
+                {"file": "controllers.py", "issue_count": 2, "highest_severity": "risk"},
+                {"file": "models.py", "issue_count": 1, "highest_severity": "warning"},
+                {"file": "services.py", "issue_count": 1, "highest_severity": "risk"},
+            ],
+        }
     else:
-        # 3. Extract candidate methods for naming review
-        extracted_methods = extract_methods_from_diff(diff)
-        if extracted_methods:
-            console.print(f"[green]Extracted {len(extracted_methods)} methods for naming review.[/green]")
+        review_units = split_diff_into_review_units(diff, max_files=max_files, max_hunks=max_hunks)
+        if not review_units:
+            review_units = [{"file": "staged diff", "hunk_index": 1, "display_name": "staged diff#1", "diff": diff}]
 
-        # 4. Build prompt
-        system_prompt, user_prompt = build_review_prompt(diff, arch_rules, extracted_methods)
+        console.print(f"[green]Prepared {len(review_units)} review unit(s).[/green]")
 
-        # 5. Perform AI review
-        if console.is_terminal:
-            with console.status("[bold blue]Analyzing with LLM...[/bold blue]"):
-                try:
-                    review_data = perform_review(system_prompt, user_prompt)
-                except Exception as e:
-                    console.print(f"[red]Error during AI review:[/red] {e}")
-                    return
-        else:
-            console.print("[bold blue]Analyzing with LLM...[/bold blue]")
+        review_results = []
+        for index, unit in enumerate(review_units, start=1):
+            extracted_methods = extract_methods_from_diff(unit["diff"])
+            if extracted_methods:
+                console.print(
+                    f"[green]Unit {index}/{len(review_units)}:[/green] "
+                    f"{unit['display_name']} with {len(extracted_methods)} naming candidate(s)."
+                )
+
+            system_prompt, user_prompt = build_review_prompt(
+                unit["diff"],
+                arch_rules,
+                extracted_methods,
+                review_scope=f"review unit {index}/{len(review_units)} for {unit['display_name']}",
+                max_issues=3,
+            )
+
             try:
-                review_data = perform_review(system_prompt, user_prompt)
+                if console.is_terminal:
+                    with console.status(
+                        f"[bold blue]Analyzing {unit['display_name']} ({index}/{len(review_units)})...[/bold blue]"
+                    ):
+                        response = perform_review(system_prompt, user_prompt)
+                else:
+                    console.print(
+                        f"[bold blue]Analyzing {unit['display_name']} ({index}/{len(review_units)})...[/bold blue]"
+                    )
+                    response = perform_review(system_prompt, user_prompt)
             except Exception as e:
                 console.print(f"[red]Error during AI review:[/red] {e}")
                 return
 
+            review_results.append({
+                "unit": unit,
+                "response": response,
+            })
+
+        review_data = aggregate_review_findings(review_results, top_n=top_issues)
+
     # 5. Formatted output
-    display_review(review_data)
+    display_review(review_data, show_file_summary=file_summary)
 
 @app.command()
 def commit_msg(
